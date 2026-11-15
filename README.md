@@ -23,7 +23,7 @@ The project follows three principles:
 - Keeps a rolling in-memory history of the latest 60 samples.
 - Provides an optional diagnostics HUD, toggled with **F8**; its text and layout are cached on client ticks rather than rebuilt every rendered frame.
 - Measures rolling HUD render intervals (latest, average, p95); these are not direct GPU timings.
-- Creates a text report for each world session in `<game directory>/hypercore/sessions/`, sampling approximately once per second.
+- Appends every world session to one UTF-8 text report at `<game directory>/hypercore/sessions/sessions.txt`, sampling approximately once per second. The file is reused across launches instead of creating one report per session.
 - Includes detected mod IDs and versions in each report.
 - Records whether the HyperCore GPU saver is enabled on every performance sample, making before/after test segments easier to identify.
 
