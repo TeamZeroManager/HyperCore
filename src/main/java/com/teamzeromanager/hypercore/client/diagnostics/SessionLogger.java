@@ -1,5 +1,6 @@
 package com.teamzeromanager.hypercore.client.diagnostics;
 
+import com.teamzeromanager.hypercore.client.optimization.GpuSaver;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -17,17 +19,15 @@ import java.util.Comparator;
 import java.util.Locale;
 
 /**
- * Writes one durable text report for each continuous Minecraft world session.
+ * Appends every continuous Minecraft world session to one durable text report.
  *
  * Samples are appended and flushed once per second. If the game crashes or is
  * forcibly terminated, the report should still contain all previously flushed
- * samples, although its final summary may be missing.
+ * samples, although the current session final summary may be missing.
  */
 public final class SessionLogger {
     private static final SessionLogger INSTANCE = new SessionLogger();
     private static final int SAMPLE_INTERVAL_TICKS = 20;
-    private static final DateTimeFormatter FILE_TIME =
-            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS").withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter DISPLAY_TIME =
             DateTimeFormatter.ISO_OFFSET_DATE_TIME.withZone(ZoneId.systemDefault());
 
@@ -85,8 +85,9 @@ public final class SessionLogger {
 
             sessionStart = Instant.now();
             sessionStartNanos = System.nanoTime();
-            activeFile = directory.resolve("session_" + FILE_TIME.format(sessionStart) + ".txt");
-            writer = Files.newBufferedWriter(activeFile, StandardCharsets.UTF_8);
+            activeFile = directory.resolve("sessions.txt");
+            writer = Files.newBufferedWriter(activeFile, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             sampleCount = 0;
             fpsTotal = 0;
             minFps = Integer.MAX_VALUE;
@@ -94,7 +95,9 @@ public final class SessionLogger {
             maxHeapUsedMiB = 0.0;
             ticksSinceSample = 0;
 
-            writeLine("HYPERCORE - INFORME DE SESION");
+            writeLine("============================================================");
+            writeLine("NUEVA SESION - HYPERCORE");
+            writeLine("============================================================");
             writeLine("Inicio: " + DISPLAY_TIME.format(sessionStart));
             writeLine("Modo: " + (client.isInSingleplayer() ? "Singleplayer" : "Multiplayer"));
             writeLine("Dimension inicial: " + client.world.getRegistryKey().getValue());
@@ -111,7 +114,7 @@ public final class SessionLogger {
                     .forEach(this::writeMod);
             writeLine("");
             writeLine("MUESTRAS (una por segundo aprox.)");
-            writeLine("fecha_hora | tiempo_s | fps | frame_ms_ultimo | frame_ms_media_ventana"
+            writeLine("fecha_hora | tiempo_s | fps | limite_fps | vsync | distancia_render | distancia_entidades | gpu_saver | frame_ms_ultimo | frame_ms_media_ventana"
                     + " | frame_ms_p95_ventana | heap_usado_mib | heap_comprometido_mib | heap_maximo_mib");
             writer.flush();
         } catch (IOException exception) {
@@ -130,6 +133,11 @@ public final class SessionLogger {
         long usedBytes = runtime.totalMemory() - runtime.freeMemory();
         double usedMiB = toMiB(usedBytes);
         int fps = client.getCurrentFps();
+        String gpuSaverState = GpuSaver.isEnabled() ? "ON" : "OFF";
+        int fpsLimit = client.options.getMaxFps().getValue();
+        boolean vsync = client.options.getEnableVsync().getValue();
+        int renderDistance = client.options.getViewDistance().getValue();
+        double entityDistance = client.options.getEntityDistanceScaling().getValue();
         FrameTimeMonitor frameMonitor = FrameTimeMonitor.getInstance();
         double latestFrame = frameMonitor.getLatestFrameTimeMs();
         double averageFrame = frameMonitor.getAverageFrameTimeMs();
@@ -145,6 +153,11 @@ public final class SessionLogger {
         writeLine(DISPLAY_TIME.format(Instant.now())
                 + " | " + format(elapsedSeconds)
                 + " | " + fps
+                + " | " + fpsLimit
+                + " | " + (vsync ? "ON" : "OFF")
+                + " | " + renderDistance
+                + " | " + format(entityDistance)
+                + " | " + gpuSaverState
                 + " | " + format(latestFrame)
                 + " | " + format(averageFrame)
                 + " | " + format(percentile95)
