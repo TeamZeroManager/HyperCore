@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -18,17 +19,15 @@ import java.util.Comparator;
 import java.util.Locale;
 
 /**
- * Writes one durable text report for each continuous Minecraft world session.
+ * Appends every continuous Minecraft world session to one durable text report.
  *
  * Samples are appended and flushed once per second. If the game crashes or is
  * forcibly terminated, the report should still contain all previously flushed
- * samples, although its final summary may be missing.
+ * samples, although the current session final summary may be missing.
  */
 public final class SessionLogger {
     private static final SessionLogger INSTANCE = new SessionLogger();
     private static final int SAMPLE_INTERVAL_TICKS = 20;
-    private static final DateTimeFormatter FILE_TIME =
-            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS").withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter DISPLAY_TIME =
             DateTimeFormatter.ISO_OFFSET_DATE_TIME.withZone(ZoneId.systemDefault());
 
@@ -86,8 +85,9 @@ public final class SessionLogger {
 
             sessionStart = Instant.now();
             sessionStartNanos = System.nanoTime();
-            activeFile = directory.resolve("session_" + FILE_TIME.format(sessionStart) + ".txt");
-            writer = Files.newBufferedWriter(activeFile, StandardCharsets.UTF_8);
+            activeFile = directory.resolve("sessions.txt");
+            writer = Files.newBufferedWriter(activeFile, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
             sampleCount = 0;
             fpsTotal = 0;
             minFps = Integer.MAX_VALUE;
@@ -95,7 +95,9 @@ public final class SessionLogger {
             maxHeapUsedMiB = 0.0;
             ticksSinceSample = 0;
 
-            writeLine("HYPERCORE - INFORME DE SESION");
+            writeLine("============================================================");
+            writeLine("NUEVA SESION - HYPERCORE");
+            writeLine("============================================================");
             writeLine("Inicio: " + DISPLAY_TIME.format(sessionStart));
             writeLine("Modo: " + (client.isInSingleplayer() ? "Singleplayer" : "Multiplayer"));
             writeLine("Dimension inicial: " + client.world.getRegistryKey().getValue());
