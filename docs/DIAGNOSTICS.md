@@ -17,9 +17,11 @@ The monitor retains at most 60 samples in memory. Oldest samples are discarded w
 
 ## Automatic world-session reports
 
-HyperCore creates a separate UTF-8 text report for each continuous world session at:
+HyperCore keeps a single UTF-8 text report for all world sessions at:
 
-`<Minecraft game directory>/hypercore/sessions/session_YYYYMMDD_HHMMSS_mmm.txt`
+`<Minecraft game directory>/hypercore/sessions/sessions.txt`
+
+Each time a world session starts, its information and samples are appended to this same file under a clearly separated session heading. Reopening Minecraft or entering another world does not create another report file.
 
 A session starts automatically when the client enters a world and ends when the client leaves it. The logger:
 
